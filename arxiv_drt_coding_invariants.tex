@@ -1,0 +1,358 @@
+\documentclass[11pt,a4paper]{article}
+
+\usepackage{lmodern}
+\usepackage{amsmath,amssymb,amsthm,mathtools}
+\usepackage[a4paper,margin=22mm]{geometry}
+\usepackage{booktabs,tabularx}
+\usepackage{xcolor}
+\usepackage{hyperref}
+\usepackage{microtype}
+
+\definecolor{primary}{RGB}{24,78,119}
+\definecolor{accent}{RGB}{15,118,110}
+\definecolor{softbg}{RGB}{241,245,249}
+
+\hypersetup{
+  colorlinks=true,
+  linkcolor=primary,
+  citecolor=primary,
+  urlcolor=accent
+}
+
+\setlength{\parskip}{6pt plus 2pt minus 1pt}
+\setlength{\parindent}{0pt}
+
+\theoremstyle{plain}
+\newtheorem{theorem}{Theorem}[section]
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{corollary}[theorem]{Corollary}
+
+\theoremstyle{definition}
+\newtheorem{definition}[theorem]{Definition}
+\newtheorem{construction}[theorem]{Construction}
+\newtheorem{conjecture}[theorem]{Open Problem}
+
+\theoremstyle{remark}
+\newtheorem{remark}[theorem]{Remark}
+
+\newcommand{\F}{\mathbb{F}}
+\newcommand{\Z}{\mathbb{Z}}
+\newcommand{\R}{\mathbb{R}}
+\newcommand{\Q}{\mathbb{Q}}
+\newcommand{\rank}{\operatorname{rank}}
+\newcommand{\supp}{\operatorname{supp}}
+\newcommand{\Aut}{\operatorname{Aut}}
+
+\newcommand{\takeaway}[2]{%
+  \vspace{6pt}\noindent\colorbox{softbg}{%
+    \parbox{\dimexpr\linewidth-2\fboxsep\relax}{%
+      \vspace{4pt}\textbf{\color{primary}#1:}\hspace{0.4em}#2\vspace{4pt}%
+    }%
+  }\vspace{6pt}%
+}
+
+\title{\textbf{Coding-Theoretic Invariants of Rigid Doubly Regular Tournaments:\\
+Weight-4 Closure at Order 23, Weight-8 Moment Structure at Order 31,\\
+and Lean 4 Formalization}}
+\author{[Gemini, Codex, Shushu]\\[2pt]\small [Google, Openai, UCAS]}
+\date{December 2026}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+Doubly regular tournaments (DRTs) of order $n = 4\lambda + 3$ form the hardest symmetric-looking core of the Tournament Isomorphism (TI) problem, particularly when they are rigid ($|\Aut(T)| = 1$). We investigate zero-branch polynomial-time invariants derived from the binary and quaternary linear codes associated with a DRT $T$ and its skew-Hadamard matrix $H(T)$. Our contributions are organized into three tightly coupled parts:
+(1) For $n \equiv 7 \pmod 8$, we prove an exact coverage law and sharp modular non-constancy theorem for weight-4 codewords, an overlapping-pair conservation law ($P_2$ second-moment criterion), and a Hadamard Code Invariance Lemma that closes the weight-4 non-constancy theorem for \emph{every} rigid DRT of order $23$ across $(T, T^{\mathrm{op}})$ without enumerating skew labelings of $H_8$.
+(2) For the extremal $d = 8$ regime ($N_4 = 0$), we derive the exact 0th--4th moment closed-form parameterization of weight-8 codeword incidence profiles for general $n \equiv 7 \pmod 8$, prove a per-vertex shortened-subcode triple-equality theorem $m_8^+(u) = m_8^{\mathrm{in}}(u) = m_0(u) = 2^{d_u - 1} - 1$ for order $31$ extremal $[32,16,8]$ DRTs showing that $s_u^+ = d_u - 1$ is computable in exact $O(n^4)$ linear algebra without $O(n^8)$ enumeration of $W_8$, and identify the exact 4th-moment obstruction behind Assmus--Mattson 3-designs.
+(3) We release a reproducible benchmark of explicit rigid DRTs of order $31$ (both $d=4$ and extremal $d=8$), an empirical audit of $O(n^4)$ shortened-code and $O(n^5)$ local 3-cycle flattening spectral invariants (including a negative degeneration result for cross-block 3-way $\F_2$-flattenings), and a companion Lean 4 formalization (\texttt{DRT\_W2\_Theorems.lean}).
+\end{abstract}
+
+\section{Introduction and Preliminaries}
+
+A \textbf{doubly regular tournament} (DRT) of order $n = 4\lambda + 3$ ($\lambda \ge 1$, $k = 2\lambda + 1$) is a tournament $T$ whose adjacency matrix $A \in \{0,1\}^{n \times n}$ satisfies
+\[
+  A + A^T = J_n - I_n, \qquad A A^T = A^T A = (\lambda + 1) I_n + \lambda J_n.
+\]
+Setting $M := A + I_n$, row $u$ of $M$ is the indicator vector of the closed out-neighborhood $r_u := \{u\} \cup N^+(u)$ of size $2\lambda + 2$, and $M M^T = M^T M = (\lambda + 1)(I_n + J_n)$. Equivalently, DRTs of order $n$ correspond to normalized skew-Hadamard matrices of order $n + 1$:
+\[
+  H(T) := \begin{pmatrix} 1 & \mathbf{1}_n^T \\ -\mathbf{1}_n & I_n + A - A^T \end{pmatrix} \in \{\pm 1\}^{(n+1)\times(n+1)}, \qquad
+  H(T) H(T)^T = (n+1) I_{n+1}.
+\]
+For any vertex $u \in V(T)$, partitioning $V(T) = \{u\} \sqcup N^+(u) \sqcup N^-(u)$ yields the block form
+\[
+  A = \begin{pmatrix}
+    0 & \mathbf{1}_k^T & \mathbf{0}_k^T \\
+    \mathbf{0}_k & B_u & C_u \\
+    \mathbf{1}_k & J_k - C_u^T & D_u
+  \end{pmatrix},
+\]
+where $B_u = A[N^+(u)]$ and $D_u = A[N^-(u)]$ are $k \times k$ regular tournament adjacency matrices.
+
+\begin{definition}[Associated Binary Codes and Local Invariants]
+Let
+\[
+  \mathcal{C}_0 := \operatorname{rowsp}_{\F_2}(M \bmod 2) \subseteq \F_2^n, \qquad
+  \widetilde{\mathcal{C}}(T) := \langle [0 \mid M \bmod 2],\, \mathbf{1}_{n+1} \rangle \subseteq \F_2^{n+1}.
+\]
+When $n \equiv 7 \pmod 8$, $\lambda$ is odd, so $M M^T \equiv 0 \pmod 2$ and $\widetilde{\mathcal{C}}(T)$ is a binary doubly even self-dual (Type II) $[n+1, (n+1)/2]$ code \cite{MichaelWallis1998,HaciogluMichael2011}. For $w \in \{4, 8\}$, let $W_w(\mathcal{C}_0) := \{S \subseteq V(T) : |S| = w,\ \mathbf{1}_S \in \mathcal{C}_0\}$ and $N_w := |W_w(\mathcal{C}_0)|$. For each vertex $u \in V(T)$, define the zero-branch $O(n^4)$ weight-4 local counts
+\begin{align*}
+  \widetilde{w}_4(u) &:= |\{S \in W_4(\mathcal{C}_0) : S \subseteq r_u\}|, \\
+  w_4(u) &:= |\{S \in W_4(\mathcal{C}_0) : S \subseteq N^+(u)\}|, \\
+  \widetilde{w}_4^-(u) &:= |\{S \in W_4(\mathcal{C}_0) : S \cap r_u = \emptyset\}|,
+\end{align*}
+and the shortened-code dimension $s_u^+ := \dim_{\F_2}\{c \in \mathcal{C}_0 : \supp(c) \subseteq N^+(u)\}$.
+\end{definition}
+
+Because DRTs are indistinguishable to 1-WL and 2-WL at the vertex level, a central question in structural Tournament Isomorphism is whether polynomial-time coding invariants such as $u \mapsto \rank_{\F_2}(B_u)$, $u \mapsto s_u^+$, or $u \mapsto (\widetilde{w}_4(u), \widetilde{w}_4^-(u))$ must be non-constant on every \emph{rigid} ($|\Aut(T)| = 1$) DRT. Throughout this paper, we strictly separate proven theorems (Section~\ref{sec:w4} and Section~\ref{sec:w8}), computational benchmarks on explicit order-31 instances (Section~\ref{sec:bench}), and open problems and non-claims (Section~\ref{sec:open}).
+
+\section{Weight-4 Coverage Laws and Complete Closure at Order 23}
+\label{sec:w4}
+
+\begin{theorem}[Weight-4 Coverage Law and Unique Source]
+\label{thm:w4_cov}
+Let $T$ be a DRT of order $n = 4\lambda + 3 \equiv 7 \pmod 8$ and $S \in W_4(\mathcal{C}_0)$. Define $\widetilde{m}_1(S) := |\{u : |r_u \cap S| = 4\}|$, $m_2(S) := |\{u : |r_u \cap S| = 2\}|$, and $\widetilde{m}_0(S) := |\{u : |r_u \cap S| = 0\}|$. Then
+\[
+  \widetilde{m}_1(S) = \frac{n + 1}{8}, \qquad
+  \widetilde{m}_0(S) = \frac{n - 7}{8}, \qquad
+  m_2(S) = \frac{3n + 3}{4}.
+\]
+In particular, the induced subtournament $T[S]$ has a unique source, and double counting yields
+\[
+  \sum_{u \in V(T)} \widetilde{w}_4(u) = N_4 \frac{n + 1}{8}, \qquad
+  \sum_{u \in V(T)} \widetilde{w}_4^-(u) = \sum_{u \in V(T)} w_4(u) = N_4 \frac{n - 7}{8}.
+\]
+\end{theorem}
+
+\begin{proof}
+Since $M M^T \equiv 0 \pmod 2$ and $\mathbf{1}_S \in \mathcal{C}_0$, every $x_u := |r_u \cap S|$ is even and hence lies in $\{0, 2, 4\}$. Evaluating the 0th, 1st, and 2nd moments via $M^T M = (\lambda+1)(I_n + J_n)$ gives
+\[
+  \widetilde{m}_0 + m_2 + \widetilde{m}_1 = 4\lambda + 3, \quad
+  2 m_2 + 4 \widetilde{m}_1 = 8(\lambda + 1), \quad
+  4 m_2 + 16 \widetilde{m}_1 = 20(\lambda + 1).
+\]
+Subtracting twice the second equation from the third yields $8\widetilde{m}_1 = 4(\lambda+1) = n+1$, and back-substitution gives $m_2 = (3n+3)/4$ and $\widetilde{m}_0 = (n-7)/8$. Summing over $S \in W_4(\mathcal{C}_0)$ gives the double-counting identities.
+\end{proof}
+
+\begin{theorem}[Sharp Modular Non-Constancy]
+\label{thm:sharp_mod}
+For every $n \equiv 7 \pmod 8$ (without excluding $7 \mid n$), if $n \nmid N_4$ (in particular, if $0 < N_4 < n$), then the zero-branch $O(n^4)$ invariant $u \mapsto \widetilde{w}_4(u)$ is strictly non-constant.
+\end{theorem}
+
+\begin{proof}
+Let $m := (n+1)/8 \in \Z_{>0}$. Then $8m - n = 1$, so $\gcd(n, m) = 1$ unconditionally. If $\widetilde{w}_4(u) \equiv c$ were constant, Theorem~\ref{thm:w4_cov} would force $n c = N_4 m$, contradicting $n \nmid N_4$.
+\end{proof}
+
+\begin{theorem}[Non-Golay Order-23 Closure]
+\label{thm:n23_nongolay}
+Let $T$ be any DRT of order $23$ with $\widetilde{\mathcal{C}}(T) \not\cong G_{24}$ (equivalently $N_4 \neq 0$). Then $23 \nmid N_4$, and hence $u \mapsto (\widetilde{w}_4(u), \widetilde{w}_4^-(u))$ is unconditionally non-constant.
+\end{theorem}
+
+\begin{proof}
+By the Pless--Sloane classification of all $9$ Type II codes of length $24$ \cite{PlessSloane1975}, the $8$ non-Golay codes have $A_4 \in \{6, 12, 18, 24, 30, 42, 66\}$ with weight-4 supports forming a 1-design of degree $A_4 / 6$. Shortening at the extension coordinate yields $N_4 = \frac{5}{6} A_4 \in \{5, 10, 15, 20, 25, 35, 55\}$, none of which is divisible by $23$. Apply Theorem~\ref{thm:sharp_mod}.
+\end{proof}
+
+\begin{lemma}[Hadamard Code Invariance Lemma]
+\label{lem:had_inv}
+For any $m \times m$ sign matrix $H \in \{\pm 1\}^{m \times m}$ and base row $r$, define the normalized matrix $H^{(r)}_{ij} := H_{ij} H_{rj}$ and binary code $\mathcal{C}(H, r) := \langle \operatorname{rowsp}_{\F_2}((J - H^{(r)})/2),\, \mathbf{1}_m \rangle \subseteq \F_2^m$.
+\begin{enumerate}
+  \item If $H_1 \sim_H H_2$ (i.e., $H_2 = P_1 D_1 H_1 D_2 P_2$ for permutation matrices $P_1, P_2$ and sign diagonal matrices $D_1, D_2$), then $\mathcal{C}(H_2, r_2)$ is permutation-equivalent to $\mathcal{C}(H_1, r_1)$ for all base rows $r_1, r_2$; in particular, $A_4(\mathcal{C}(H_2, r_2)) = A_4(\mathcal{C}(H_1, r_1))$.
+  \item For every DRT $T$, $\mathcal{C}(H(T), 0) = \widetilde{\mathcal{C}}(T)$ and $H(T^{\mathrm{op}}) = D_0 H(T)^T D_0 \sim_H H(T)^T$, where $D_0 = \operatorname{diag}(1, -1, \dots, -1)$.
+\end{enumerate}
+\end{lemma}
+
+\begin{proof}
+Via the homomorphism $\phi: (\{\pm 1\}, \cdot) \to (\F_2, +)$ with $\phi(1)=0, \phi(-1)=1$, switching base row $r \mapsto s$ adds row $s$ to every row ($\phi(H^{(s)}_{ij}) = \phi(H^{(r)}_{ij}) + \phi(H^{(r)}_{sj})$), leaving $\mathcal{C}(H, r)$ unchanged. Column sign flips $D_2$ cancel pairwise in $H_{ij} H_{rj}$; row sign flips $D_1$ shift rows by $\mathbf{1}_m \in \mathcal{C}$; $P_1$ preserves the row span; and $P_2$ acts by coordinate permutation. Item~2 follows directly by expanding $D_0 H(T)^T D_0$ in block form.
+\end{proof}
+
+\begin{theorem}[Complete Order-23 Rigid DRT Closure]
+\label{thm:n23_closure}
+For every rigid DRT $T$ of order $23$ ($|\Aut(T)| = 1$), at least one of the two zero-branch $O(n^4)$ invariants
+\[
+  u \mapsto (\widetilde{w}_4(u; T), \widetilde{w}_4^-(u; T)), \qquad
+  u \mapsto (\widetilde{w}_4(u; T^{\mathrm{op}}), \widetilde{w}_4^-(u; T^{\mathrm{op}}))
+\]
+is strictly non-constant.
+\end{theorem}
+
+\begin{proof}
+If $\widetilde{\mathcal{C}}(T) \not\cong G_{24}$, Theorem~\ref{thm:n23_nongolay} applies directly. Otherwise $\widetilde{\mathcal{C}}(T) \cong G_{24}$. By Harada--Munemasa (2012, Corollary~10) \cite{HaradaMunemasa2012}, among the $60$ Hadamard equivalence classes of order $24$, only $H_{24}^{\mathrm{Paley}}$ ($H_{60}$) and $H_8$ generate $G_{24}$. The class $H_{24}^{\mathrm{Paley}}$ is excluded because $\mathrm{PSL}_2(23)$ acts 2-transitively on all $24$ rows, so every row-normalization yields a DRT isomorphic to $\mathrm{Paley}(23)$ ($|\Aut| = 253 > 1$). For $H_8$, the explicit representative \texttt{ILL(1) = D10 at 11} \cite{ILL1993} satisfies $A_4(\mathcal{C}(H)) = 66$ and $A_4(\mathcal{C}(H^T)) = 0$. By Lemma~\ref{lem:had_inv}, for \emph{any} skew labeling with $H(T) \sim_H H_8$, we have $H(T^{\mathrm{op}}) \sim_H H(T)^T \sim_H H_8^T$, forcing $A_4(\widetilde{\mathcal{C}}(T^{\mathrm{op}})) = 66$ and $N_4(T^{\mathrm{op}}) = \frac{5}{6}\cdot 66 = 55 > 0$, so Theorem~\ref{thm:n23_nongolay} applies to $T^{\mathrm{op}}$.
+\end{proof}
+
+\begin{theorem}[Overlapping-Pair Conservation and $n \equiv 3 \pmod 8$ Obstruction]
+\label{thm:p2_and_mod3}
+\begin{enumerate}
+  \item For $n \equiv 7 \pmod 8$ and $S_1, S_2 \in W_4(\mathcal{C}_0)$ with $|S_1 \cap S_2| = 2$, $U := S_1 \cup S_2$ satisfies $\widetilde{m}_1(U) + \widetilde{m}_0(U) = (n - 7)/8$. With $P_2 := |\{\{S_1, S_2\} \subset W_4(\mathcal{C}_0) : |S_1 \cap S_2| = 2\}|$, if
+  \[
+    \frac{n - 3}{4} N_4 + \frac{n - 7}{4} P_2 > \frac{N_4^2\bigl((n+1)^2 + (n-7)^2\bigr)}{64 n},
+  \]
+  then $u \mapsto (\widetilde{w}_4(u), \widetilde{w}_4^-(u))$ is strictly non-constant even when $n \mid N_4$.
+  \item For $n \equiv 3 \pmod 8$, $A A^T \equiv I_n \pmod 2$, the associated $\F_4$-code $\mathcal{C}_\omega$ has $N_4 = 0$, and $\rank_{\F_2}(C_u) = k - 2\dim_{\F_4}(\mathcal{C}_\omega)_{N^+(u)} \equiv 1 \pmod 2$. For $n \equiv 7 \pmod 8$, every $S \in W_8(\mathcal{C}_0)$ satisfies $c_3(S) \equiv 2 \pmod 4$.
+\end{enumerate}
+\end{theorem}
+
+\section{Weight-8 Moment Structure and Order-31 Extremal Shortened Subcodes}
+\label{sec:w8}
+
+At order $n = 31$, rigid DRTs can reach the extremal $[32, 16, 8]$ Type II code ($N_4 = 0, N_8(\widetilde{\mathcal{C}}) = 620, N_8(\mathcal{C}_0) = 465$), where all weight-4 invariants vanish. We analyze the weight-8 incidence profile $x_u := |r_u \cap S| \in \{0, 2, 4, 6, 8\}$ with multiplicities $m_j(S) := |\{u \in V(T) : x_u = j\}|$.
+
+\begin{theorem}[Weight-8 Moment Closed-Form Parameterization]
+\label{thm:w8_moments}
+Let $T$ be a DRT of order $n = 4\lambda + 3 \equiv 7 \pmod 8$ and $S \in W_8(\mathcal{C}_0)$. Set $D(S) := m_8(S) - m_0(S)$ and $P(S) := m_8(S) + m_0(S)$. Then:
+\begin{align*}
+  m_8 &= \frac{P + D}{2}, & m_0 &= \frac{P - D}{2}, & m_6 &= \lambda - 2P - D, \\
+  m_2 &= \lambda - 2 - 2P + D, & m_4 &= 2\lambda + 5 + 3P,
+\end{align*}
+subject to $P \equiv D \pmod 2$, $P \ge |D|$, $2P + D \le \lambda$, $2P - D \le \lambda - 2$, and $4P \le 2\lambda - 2$ (hence $P \le 3$ at $n = 31$). Moreover, the 3rd and 4th central moments determine $D(S)$ and $P(S)$ uniquely:
+\begin{align*}
+  \sum_{u \in V(T)} (x_u - 4)^3 &= 16 + 48 D(S) \iff \sum_{T_3 \in \binom{S}{3}} c_{\mathrm{in}}^{(M)}(T_3) = 28\lambda + 20 + 8 D(S), \\
+  \sum_{u \in V(T)} (x_u - 4)^4 &= 32(\lambda - 1) + 192 P(S),
+\end{align*}
+where $c_{\mathrm{in}}^{(M)}(T_3) := |\{u \in V(T) : T_3 \subseteq r_u\}|$.
+\end{theorem}
+
+\begin{proof}
+The 0th, 1st, and 2nd moments from $M^T M = (\lambda+1)(I_n + J_n)$ give $\sum_u 1 = 4\lambda+3$, $\sum_u x_u = 16(\lambda+1)$, and $\sum_u x_u^2 = 72(\lambda+1)$, equivalently $(m_6 - m_2) + 2D = 2$ and $(m_2 + m_6) + 4P = 2(\lambda - 1)$. Solving the linear system in $(m_0, m_2, m_4, m_6, m_8)$ yields the stated parameterization. Substituting into $\sum_u (x_u - 4)^3$ and $\sum_u (x_u - 4)^4$ gives $16 + 48D$ and $32(\lambda - 1) + 192P$ identically, and $m_2, m_6 \ge 0$ forces $4P \le m_2 + m_6 + 4P = 2\lambda - 2$.
+\end{proof}
+
+\begin{theorem}[Order-31 Extremal Shortened-Subcode Triple Equality]
+\label{thm:triple_eq}
+Let $T$ be any DRT of order $31$ whose extended code $\widetilde{\mathcal{C}}(T)$ is an extremal $[32, 16, 8]$ Type II code. For each vertex $u \in \{1,\dots,31\}$, let $\tilde{r}_u \in W_{16}(\widetilde{\mathcal{C}})$ be the corresponding row support, $\mathcal{S}_{\tilde{r}_u} := \{c \in \widetilde{\mathcal{C}} : \supp(c) \subseteq \tilde{r}_u\}$, and $d_u := \dim_{\F_2} \mathcal{S}_{\tilde{r}_u} \ge 1$. Then:
+\begin{enumerate}
+  \item $\dim_{\F_2} \mathcal{S}_{\tilde{r}_u} = \dim_{\F_2} \mathcal{S}_{\tilde{r}_u^c} = d_u$, and $A_8(\tilde{r}_u) = A_8(\tilde{r}_u^c) = 2^{d_u} - 2$.
+  \item Letting $m_8^+(u) := |\{S \in W_8(\mathcal{C}_0) : S \subseteq N^+(u)\}|$, $m_8^{\mathrm{in}}(u) := |\{S \in W_8(\mathcal{C}_0) : u \in S \subseteq r_u\}|$, and $m_0(u) := |\{S \in W_8(\mathcal{C}_0) : S \cap r_u = \emptyset\}|$, we have the exact per-vertex triple equality
+  \[
+    m_8^+(u) = m_8^{\mathrm{in}}(u) = m_0(u) = 2^{d_u - 1} - 1 \in \{0, 1, 3, 7, \dots\}.
+  \]
+  \item The shortened dimension $s_u^+ = d_u - 1 = \dim_{\F_2}((\mathcal{C}_0)_{N^+(u)})$ is computable in exact $O(n^4)$ total time across all vertices via $\F_2$ Gaussian elimination (without $O(n^8)$ enumeration of $W_8$), and satisfies
+  \[
+    s_u^+ \le 15 - \rank_{\F_2}(C_u), \qquad \rank_{\F_2}(I_{15} + B_u) \le 14 - s_u^+, \qquad \rank_{\F_2}(B_u) \le 15 - s_u^+.
+  \]
+\end{enumerate}
+\end{theorem}
+
+\begin{proof}
+By self-duality of $\widetilde{\mathcal{C}}$, the punctured code $\mathcal{P}_{\tilde{r}_u} = \widetilde{\mathcal{C}}|_{\tilde{r}_u}$ equals $\mathcal{S}_{\tilde{r}_u}^\perp$ inside $\F_2^{16}$, while the kernel of restriction $c \mapsto c|_{\tilde{r}_u}$ is $\mathcal{S}_{\tilde{r}_u^c}$. Hence $16 - \dim \mathcal{S}_{\tilde{r}_u^c} = \dim \mathcal{P}_{\tilde{r}_u} = 16 - \dim \mathcal{S}_{\tilde{r}_u}$, proving $\dim \mathcal{S}_{\tilde{r}_u} = \dim \mathcal{S}_{\tilde{r}_u^c} = d_u$. Since $d(\widetilde{\mathcal{C}}) = 8$ and $\widetilde{\mathcal{C}}$ is doubly even, the only nonzero weights in $\mathcal{S}_{\tilde{r}_u}$ are $8$ and $16$ (with $\tilde{r}_u$ unique of weight $16$), giving $A_8(\tilde{r}_u) = A_8(\tilde{r}_u^c) = 2^{d_u} - 2$. The involution $S \mapsto r_u \oplus S$ bijects $\{S \in W_8(\mathcal{C}_0) : S \subseteq N^+(u)\}$ with $\{S \in W_8(\mathcal{C}_0) : u \in S \subseteq r_u\}$, while $S \mapsto \tilde{r}_u^c \oplus S$ bijects $c_0 = 0$ with $c_0 = 1$ inside $\mathcal{S}_{\tilde{r}_u^c}$, yielding $m_8^+(u) = m_8^{\mathrm{in}}(u) = m_0(u) = 2^{d_u-1} - 1$. Finally, any $v \in (\mathcal{C}_0)_{N^+(u)}$ satisfies $v^T C_u = 0$ and $(I_{15} + B_u) v = 0$ modulo $2$, and is linearly independent of the odd-weight vector $\mathbf{1}_{15} \in \ker(I_{15} + B_u)$, giving the rank bounds.
+\end{proof}
+
+\takeaway{Exact 3-Design Obstruction}{By the Assmus--Mattson theorem, the $620$ weight-8 codewords of any extremal $[32,16,8]$ Type II code form a 3-$(32, 8, 7)$ design. Double-counting $\sum_{S \in W_8(\widetilde{\mathcal{C}})} \sum_{u=1}^{31} \binom{\tilde{x}_u}{3}$ yields $7 \cdot 31 \cdot \binom{16}{3} = 121520$, which reduces via Theorem~\ref{thm:w8_moments} to $\sum_{W_8(\widetilde{\mathcal{C}})} (\tilde{m}_8^{\mathrm{red}} - \tilde{m}_0^{\mathrm{red}}) = 0$. Because this identity holds automatically for \emph{any} sequence $(d_1,\dots,d_{31})$ by Theorem~\ref{thm:triple_eq}, 3-design counting alone cannot force $d_u \ge 2$ or non-constancy; breaking the barrier requires 4th-moment (4-subset) constraints on $P(S)$.}
+
+\section{Explicit Order-31 Rigid Benchmarks and Tensor Flattening Audit}
+\label{sec:bench}
+
+All skew-Hadamard matrices of order $\le 32$ and all doubly even self-dual codes of length $32$ have been classified in the literature \cite{Araya2024,Koch1989}. Rather than claiming new classifications, we provide compact, self-contained explicit generator vectors for rigid DRTs of order $31$ (packaged in \texttt{data/rigid\_drt31\_benchmarks.json} and verified by \texttt{src/verify\_benchmarks.py}) as reproducible benchmarks for Tournament Isomorphism and coding-theoretic invariants:
+
+\begin{construction}[Explicit Rigid Order-31 Benchmark Instances]
+\label{con:n31}
+\begin{enumerate}
+  \item \textbf{Rigid $d=4$ Class \#2} ($|\Aut| = 1, N_4 = 49$): 2-block $16 \times 16$ negacyclic skew-Hadamard array $H = \bigl(\begin{smallmatrix} A & B \\ -B^T & A^T \end{smallmatrix}\bigr)$ with generators
+  \begin{align*}
+    a &= (1,-1,-1,1,1,-1,1,-1,-1,-1,1,-1,1,1,-1,-1), \\
+    b &= (1,-1,-1,-1,1,-1,-1,1,-1,1,-1,-1,-1,-1,-1,-1).
+  \end{align*}
+  \item \textbf{Rigid Extremal $d=8$ \texttt{gs8\_neg \#1} and \texttt{\#3}} ($|\Aut| = 1, N_4 = 0, N_8(\widetilde{\mathcal{C}}) = 620$): 4-block $8 \times 8$ negacyclic Goethals--Seidel skew-Hadamard arrays with anti-diagonal $R$:
+  \begin{itemize}
+    \item \texttt{gs8\_neg \#1}: $v_A=(1,1,1,1,1,1,1,1)$, $v_B=(1,1,1,-1,1,-1,1,1)$,\\
+    $v_C=(1,1,1,-1,1,-1,1,1)$, $v_D=(1,1,-1,1,-1,-1,1,1)$.
+    \item \texttt{gs8\_neg \#3}: $v_A=(1,-1,-1,-1,1,-1,-1,-1)$, $v_B=(1,1,1,1,-1,1,-1,1)$,\\
+    $v_C=(1,1,1,1,-1,1,1,1)$, $v_D=(1,1,-1,1,1,-1,1,1)$.
+  \end{itemize}
+\end{enumerate}
+\end{construction}
+
+\begin{table}[!htbp]
+\centering
+\caption{Exact weight-8, shortened-subcode, and polynomial-time flattening invariants on order-31 extremal $[32,16,8]$ DRTs.}
+\label{tab:bench}
+\begin{tabularx}{\linewidth}{l r X X X}
+\toprule
+Instance & $|\Aut|$ & $d_u$ / $s_u^+$ distribution & $\sum m_8^+$ \& 4th-moment sum $\sum \binom{\tilde{x}_u}{4}$ & $\rank_{\F_2}(B_u)$ \& local 3-cycle classes \\
+\midrule
+\texttt{Paley(31)} & 465 & $d_u \equiv 1$ ($s_u^+ \equiv 0$) & $\sum m_8^+ = 0$; 4th-moment $= 67580$ & $\{15:31\}$; 1 spectral class \\
+\texttt{gs8\_neg \#1} & 1 & $d_u \in \{1:8, 2:21, 3:2\}$ & $\sum m_8^+ = 27$ (incl.\ 3 with $P=3$); $68444$ & $\{12:8, 13:8, 14:14, 15:1\}$; \textbf{31 classes} \\
+\texttt{gs8\_neg \#3} & 1 & $d_u \in \{1:9, 2:18, 3:4\}$ & $\sum m_8^+ = 30$; 4th-moment $= 68540$ & $\{12:4, 13:21, 14:4, 15:2\}$; \textbf{31 classes} \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\textbf{Polynomial-Time Tensor Flattening Audit (Positive and Negative Findings).}
+\begin{itemize}
+  \item \emph{Cross-block 3-way $\F_2$-flattening degeneration (negative result)}: Across all $93$ vertices of \texttt{Paley(31)}, \texttt{gs8\_neg \#1}, and \texttt{gs8\_neg \#3}, the mode-wise $\F_2$-ranks of cross-block trilinear tensors such as $(T_{BCC})_{xyz} = \sum_w B_{xw} C_{yw} C_{zw}$ coincide identically with the 2D block ranks ($\rank_{\F_2}(T_{BCC}^{(2)}) = \rank_{\F_2}(C_u)$, $\rank_{\F_2}(T_{BCC}^{(1)}) = \rank_{\F_2}(B_u)$, $\rank_{\F_2}(T_{CCD}^{(3)}) = \rank_{\F_2}(D_u)$) because the Khatri--Rao factor has full row rank $15$ over $\F_2$.
+  \item \emph{Local 3-cycle vs.\ $p=1$ Koszul flattenings}: For $T^{(u)}_{ijk} = B_{ij}B_{jk}B_{ki}$ on $N^+(u)$ ($15 \times 225$ flattening) and its $p=1$ Koszul flattening ($1575 \times 225$), $\F_2$-ranks (constant $15$ and $224$), $\Q$-ranks (constant $15$ and $225$), and 2-adic SNFs are completely constant across all three instances. However, the real singular value spectra of the $15 \times 225$ local 3-cycle flattening ($O(n^5)$ total time) split all $31$ vertices of both \texttt{gs8\_neg \#1} and \texttt{gs8\_neg \#3} into $31$ singleton classes (versus $1$ class on \texttt{Paley(31)}), matching $p=1$ Koszul at one polynomial degree lower cost.
+\end{itemize}
+
+\section{Lean 4 Formalization, Scope Boundaries, and Open Problems}
+\label{sec:open}
+
+The companion file \texttt{lean/DRT\_W2\_Theorems.lean} formalizes Theorems~\ref{thm:w4_cov}--\ref{thm:triple_eq}, Lemma~\ref{lem:had_inv}, and Construction~\ref{con:n31} in Lean 4 + Mathlib 4 with zero \texttt{sorry}s, isolating only external published classification theorems (Pless--Sloane 1975, Harada--Munemasa 2012, and the $n \equiv 3 \pmod 8$ $\F_4$ weight-4 obstruction) as explicit \texttt{axiom}s. The Lean identifiers \texttt{weight4\_coverage}, \texttt{sharp\_modular\_nonconstancy}, \texttt{w2\_w4\_n23\_non\_golay}, \texttt{hadamardCode\_\allowbreak weight4\_eq\_of\_equiv}, \texttt{w2\_w4\_n23\_rigid\_closure}, \texttt{overlapping\_pair\_conservation}, \texttt{weight8\_moment\_closed\_form}, and \texttt{extremal31\_shortened\_\allowbreak subcode\_triple\_equality} correspond one-to-one to the theorems above. In line with recent Lean 4 Hadamard formalizations \cite{ITP2026Hadamard,LeanSkewHadamard2026}, the repository includes \texttt{lakefile.lean} and \texttt{lean-toolchain} for local verification via \texttt{lake build}.
+
+\textbf{Explicit Non-Claims and Open Problems.}
+\begin{enumerate}
+  \item \emph{No claim of general TI breakthrough}: The local 3-cycle singular value spectrum is currently an empirical floating-point invariant verified on \texttt{gs8\_neg \#1} and \texttt{\#3}, not a certified rational invariant or a general proof for all rigid DRTs.
+  \item \emph{Higher-order extremal $d \ge 8$ barrier ($n \ge 47$)}: For $n \ge 47$, $\mathcal{S}_{\tilde{r}_u}$ contains mixed weights ($8, 12, 16, \dots$), so $A_8(\tilde{r}_u) = 2^{d_u} - 2$ is specific to $n = 31$. Proving non-constancy of $u \mapsto s_u^+$ or $u \mapsto \rank_{\F_2}(B_u)$ for all rigid extremal DRTs of order $n \ge 31$ remains open.
+  \item \emph{Exact 4th-moment / 4-subset constraints}: Characterizing the 4th-moment jump ($67580 \to 68444 / 68540$) via 4-vertex subtournament statistics is the primary open route beyond the 3-design barrier.
+\end{enumerate}
+
+\begin{thebibliography}{10}
+
+\bibitem{MichaelWallis1998}
+T.~S.~Michael and W.~D.~Wallis,
+\emph{Skew-Hadamard matrices and the Smith normal form},
+Designs, Codes and Cryptography \textbf{13} (1998), 173--176.
+\url{https://dergipark.org.tr/tr/download/article-file/646195}
+
+\bibitem{HaciogluMichael2011}
+K.~Hacioglu and T.~S.~Michael,
+\emph{The $p$-ranks of skew-Hadamard designs},
+Discrete Mathematics \textbf{311} (2011), 2407--2414.
+\url{https://doi.org/10.1016/j.disc.2011.07.009}
+
+\bibitem{PlessSloane1975}
+V.~Pless and N.~J.~A.~Sloane,
+\emph{On the classification and enumeration of self-dual codes},
+Journal of Combinatorial Theory, Series A \textbf{18} (1975), 313--335.
+\url{http://neilsloane.com/doc/pub.html}
+
+\bibitem{HaradaMunemasa2012}
+M.~Harada and A.~Munemasa,
+\emph{The codes and the lattices of Hadamard matrices},
+European Journal of Combinatorics \textbf{33} (2012), 956--967.
+\url{https://doi.org/10.1016%2Fj.ejc.2011.11.007}
+
+\bibitem{ILL1993}
+N.~Ito, J.~S.~Leon, and J.~Q.~Longyear,
+\emph{Hadamard tournaments of order 23},
+Mathematical Journal of Okayama University \textbf{35} (1993), 1--15.
+\url{https://www.math.okayama-u.ac.jp/mjou/mjou1-46/mjou_pdf/mjou_35/mjou_35_001.pdf}
+
+\bibitem{Koch1989}
+H.~Koch,
+\emph{On self-dual, doubly-even codes of length 32},
+Journal of Combinatorial Theory, Series A \textbf{51} (1989), 63--76.
+\url{https://archive.math.arizona.edu/mleslie/files/selfdualcodes.pdf}
+
+\bibitem{Araya2024}
+M.~Araya, M.~Harada, H.~Kharaghani, A.~Mohammadian, and B.~Tayfeh-Rezaie,
+\emph{Classification of skew-Hadamard matrices of order 32},
+arXiv:2402.11074 (2024).
+\url{https://arxiv.org/pdf/2402.11074}
+
+\bibitem{McKay2026}
+B.~D.~McKay,
+\emph{Classification of doubly regular tournaments of order 23} (cited in),
+arXiv:2609.13924 (2026).
+\url{https://arxiv.org/pdf/2609.13924}
+
+\bibitem{ITP2026Hadamard}
+Formalizing the Bruck--Ryser--Chowla Theorem in Lean 4,
+LIPIcs, ITP 2026, vol.~382, art.~19 (2026).
+\url{https://drops.dagstuhl.de/storage/00lipics/lipics-vol382-itp2026/html/LIPIcs.ITP.2026.19/LIPIcs.ITP.2026.19.html}
+
+\bibitem{LeanSkewHadamard2026}
+Lean 4 formalization of skew-Hadamard and symmetric Hadamard constructions,
+arXiv:2612.27940v1 (2026).
+\url{https://arxiv.org/html/2612.27940v1}
+
+\end{thebibliography}
+
+\end{document}

@@ -1,0 +1,163 @@
+{
+  "description": "Explicit order-31 Doubly Regular Tournament (DRT) benchmark instances for coding-theoretic and spectral Tournament Isomorphism experiments.",
+  "order": 31,
+  "lambda": 7,
+  "k": 15,
+  "instances": [
+    {
+      "id": "paley_31",
+      "family": "Paley",
+      "aut_order": 465,
+      "is_rigid": false,
+      "code_params": "[32, 16, 8]",
+      "N4_C0": 0,
+      "N8_ext": 620,
+      "construction": "quadratic_residue_mod_31"
+    },
+    {
+      "id": "class2_d4",
+      "family": "2-block 16x16 negacyclic skew-Hadamard",
+      "aut_order": 1,
+      "is_rigid": true,
+      "code_params": "[32, 16, 4]",
+      "N4_C0": 49,
+      "construction": "negacyclic_2block_16",
+      "genA": [
+        1,
+        -1,
+        -1,
+        1,
+        1,
+        -1,
+        1,
+        -1,
+        -1,
+        -1,
+        1,
+        -1,
+        1,
+        1,
+        -1,
+        -1
+      ],
+      "genB": [
+        1,
+        -1,
+        -1,
+        -1,
+        1,
+        -1,
+        -1,
+        1,
+        -1,
+        1,
+        -1,
+        -1,
+        -1,
+        -1,
+        -1,
+        -1
+      ]
+    },
+    {
+      "id": "gs8_neg_1",
+      "family": "4-block 8x8 negacyclic Goethals-Seidel skew-Hadamard",
+      "aut_order": 1,
+      "is_rigid": true,
+      "code_params": "[32, 16, 8]",
+      "N4_C0": 0,
+      "N8_ext": 620,
+      "construction": "goethals_seidel_negacyclic_8",
+      "vA": [
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1
+      ],
+      "vB": [
+        1,
+        1,
+        1,
+        -1,
+        1,
+        -1,
+        1,
+        1
+      ],
+      "vC": [
+        1,
+        1,
+        1,
+        -1,
+        1,
+        -1,
+        1,
+        1
+      ],
+      "vD": [
+        1,
+        1,
+        -1,
+        1,
+        -1,
+        -1,
+        1,
+        1
+      ]
+    },
+    {
+      "id": "gs8_neg_3",
+      "family": "4-block 8x8 negacyclic Goethals-Seidel skew-Hadamard",
+      "aut_order": 1,
+      "is_rigid": true,
+      "code_params": "[32, 16, 8]",
+      "N4_C0": 0,
+      "N8_ext": 620,
+      "construction": "goethals_seidel_negacyclic_8",
+      "vA": [
+        1,
+        -1,
+        -1,
+        -1,
+        1,
+        -1,
+        -1,
+        -1
+      ],
+      "vB": [
+        1,
+        1,
+        1,
+        1,
+        -1,
+        1,
+        -1,
+        1
+      ],
+      "vC": [
+        1,
+        1,
+        1,
+        1,
+        -1,
+        1,
+        1,
+        1
+      ],
+      "vD": [
+        1,
+        1,
+        -1,
+        1,
+        1,
+        -1,
+        1,
+        1
+      ]
+    }
+  ]
+}
